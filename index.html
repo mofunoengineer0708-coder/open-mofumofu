@@ -102,6 +102,32 @@ main{padding:12px 10px 24px}
 .key{font-size:12px;padding-bottom:6px}
 .black{font-size:10px}
 }
+.piano-head b{white-space:nowrap}
+.audiobar{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.audiobar button{padding:6px 10px;font-size:12px}
+.audiobar button.on{background:#193849;border-color:#386572;color:#75eadb}
+.audiobar button.off{background:#f6c86b;color:#1a2430;border-color:#f6c86b}
+.audiobar label{font-size:11px;color:#a3b7cb;display:flex;align-items:center;gap:4px}
+input[type=range]{width:88px;accent-color:#75eadb}
+.key.heard{background:#75eadb;color:#14323b;box-shadow:none}
+#yt{background:#152136;border:1px solid #2d4057;border-radius:18px;padding:16px;margin:12px 0}
+#yt h2{color:#75eadb;margin:0 0 4px;font-size:20px}
+.ytbar{display:flex;gap:8px;margin-top:8px}
+.ytbar input{flex:1;min-width:0;font:inherit;background:#101b2d;color:#edf6ff;border:1px solid #405570;border-radius:10px;padding:10px 12px}
+.ytbar .primary{flex:0 0 auto}
+#ytmsg{font-size:12px;min-height:18px;color:#f6c86b;margin:6px 0 0}
+#ytmsg a{color:#75eadb}
+.ytframe{position:relative;aspect-ratio:16/9;background:#000;border-radius:12px;overflow:hidden;margin:8px 0}
+.ytframe iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
+.ytrow{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:8px 0;font-size:12px;color:#b2c4d8}
+.ytrow button{padding:7px 10px;font-size:12px}
+.ytrow button.on{background:#f6c86b;color:#1a2430;border-color:#f6c86b}
+#heardbox{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-top:8px}
+#heard{font-size:30px;font-weight:800;color:#75eadb;min-width:2.6em;line-height:1.2}
+#trail{display:flex;flex-wrap:wrap;gap:4px;flex:1 1 200px}
+#trail span{padding:3px 7px;border-radius:6px;font-size:11px;background:#2a3d54;color:#dbe8f5}
+#yt .note{font-size:11px;margin:8px 0 0}
+@media(max-width:480px){#yt{padding:12px}.audiobar label{display:none}.piano-head b{display:none}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style></head><body><main>
 <header><div><small>MOFUMOFU LAB / EAR TRAINING</small><h1>おとあて<span>ピアノ</span></h1><p>聴いて、弾いて、メロディーを追いかけよう。</p></div><div class="logo">♪</div></header>
@@ -112,17 +138,36 @@ main{padding:12px 10px 24px}
 <li>迷ったら <b>💡ヒント</b>（Spaceキー）。候補が3鍵に絞られます（得点は半分・回数制限あり）。</li>
 <li>チャレンジとデイリーは、ミス3回でゲームオーバー。8音ごとにテンポが上がります。</li>
 </ol></details>
-<section class="setup"><label>モード<select id="mode"><option value="0">曲で練習</option><option value="1">ライフ3チャレンジ</option><option value="2">今日のデイリー</option></select></label><label id="songwrap">曲を選ぶ<select id="song"><option>星のさんぽ</option><option>夜のカフェ</option><option>ネオン・ステップ</option></select></label><label>難易度<select id="level"><option value="0"></option><option value="1"></option><option value="2"></option></select></label><button id="start" class="primary">▶ プレイ</button><button id="stop" disabled>中止</button><p id="modeinfo"></p></section>
+<section class="setup"><label>モード<select id="mode"><option value="0">曲で練習</option><option value="1">ライフ3チャレンジ</option><option value="2">今日のデイリー</option><option value="3">YouTubeと合わせ弾き</option></select></label><label id="songwrap">曲を選ぶ<select id="song"></select></label><label id="levelwrap">難易度<select id="level"><option value="0"></option><option value="1"></option><option value="2"></option></select></label><button id="start" class="primary">▶ プレイ</button><button id="stop" disabled>中止</button><p id="modeinfo"></p></section>
+<section id="yt" hidden><h2>YouTubeと合わせ弾き</h2><p>好きなYouTube動画のURLを入れると、ここで再生されます。流れている曲に合わせて、下のピアノを自由に弾けます。</p>
+<div class="ytbar"><input id="yturl" type="url" inputmode="url" autocomplete="off" placeholder="https://www.youtube.com/watch?v=…" aria-label="YouTubeのURL"><button id="ytload" class="primary" type="button">読み込む</button></div><p id="ytmsg" role="status"></p>
+<div id="ytbox" hidden><div class="ytframe" id="ytframe"></div>
+<div class="ytrow"><span>速度</span><button type="button" data-rate="0.5">0.5×</button><button type="button" data-rate="0.75">0.75×</button><button type="button" data-rate="1" class="on">1×</button><span>｜ くり返し</span><button type="button" id="yta">A 開始</button><button type="button" id="ytb">B 終了</button><button type="button" id="ytclr">解除</button><span id="ytabv"></span></div></div>
+<div id="heardbox"><button type="button" id="mic">🎤 音を聞き取って鍵盤を光らせる</button><span id="heard" aria-live="off">—</span><div id="trail" aria-hidden="true"></div></div>
+<p class="note">🎤 は耳コピの補助です。スピーカーから流れる音をマイクで聞き取り、鳴っている音の鍵盤を光らせます（音声は端末内で処理され、送信・保存されません）。イヤホン使用時や、和音・歌声が多い曲では精度が下がります。動画は YouTube 公式プレーヤーをそのまま埋め込んでいるだけで、音声の取り込みや保存は行いません。</p></section>
 <section class="stage" id="stage"><div class="stats"><div><small>スコア SCORE</small><b id="pts">0</b></div><div><small>正解 / 全音</small><b id="count">0 / 16</b><i id="score">0%</i></div><div><small>コンボ</small><b><span id="combo">0</span><em id="mult">×1</em></b></div><div id="bestbox"><small>ベスト BEST</small><b id="best">—</b></div><div id="lifebox" hidden><small>ライフ LIFE</small><b id="life"></b></div></div><div class="track"><div id="fill"></div></div><div id="dots" aria-hidden="true"></div><div id="meter" aria-hidden="true"><i id="meterfill"></i></div><div class="cue"><small id="phase">READY</small><h2 id="message" aria-live="polite">鍵盤を触って音を試そう</h2><div id="judge" aria-hidden="true"></div><p id="hint">プレイすると曲が始まります。1音ずつ、次の音が鳴る前に答えてください。</p></div><div class="tools"><button id="hintbtn" disabled>💡 ヒント ×0</button></div></section>
-<section class="piano"><div class="piano-head"><b>PIANO · C4–B4</b><small>スマホ：タップ / PC：A W S E D F T G Y H U J ・ Space：ヒント</small></div><div id="keys" aria-label="ピアノ鍵盤"></div></section>
+<section class="piano"><div class="piano-head"><b>PIANO</b><span class="audiobar"><button id="snd" type="button" class="off">🔇 音を有効にする</button><label>音量<input id="vol" type="range" min="0" max="100" value="85" aria-label="音量"></label></span><small>スマホ：タップ / PC：A W S E D F T G Y H U J ・ Space：ヒント</small></div><div id="keys" aria-label="ピアノ鍵盤"></div></section>
 <section id="result" hidden><h2 id="rank"></h2><p id="detail"></p><div id="review"></div><textarea id="sharetext" readonly rows="5" aria-label="シェア用テキスト"></textarea><div class="tools"><button id="share">📤 結果をシェア</button><button id="again">↻ もう一度</button></div><p><small id="sharemsg"></small></p></section>
 <section id="records"><h2>きろく（この端末のベスト）</h2><table id="rec"></table></section>
-<footer>初級は白鍵だけ。最初の入力を採点し、無回答はミスになります。<br>オリジナル旋律・ブラウザ内合成音源 / 音量に注意。実際の絶対音感を診断するものではありません。</footer>
+<footer>クラシック・民謡はパブリックドメイン（作曲者の没後70年以上、または伝承曲）で、旋律はこのページ内の合成音で再生します。<br>初級は白鍵だけ。最初の入力を採点し、無回答はミスになります。<br>オリジナル旋律・ブラウザ内合成音源 / 音量に注意。実際の絶対音感を診断するものではありません。</footer>
 </main><script>(()=>{
 'use strict';
 const $=id=>document.getElementById(id),fmt=n=>n.toLocaleString('ja-JP'),
 names=['ド','ド♯','レ','レ♯','ミ','ファ','ファ♯','ソ','ソ♯','ラ','ラ♯','シ'],letters=['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'],pc='awsedftgyhuj',white=[0,2,4,5,7,9,11],black={1:1,3:2,6:4,8:5,10:6},
-songs=['星のさんぽ','夜のカフェ','ネオン・ステップ'],lv=['初級','中級','上級'],
+NOR=['星のさんぽ','夜のカフェ','ネオン・ステップ'],NM={C:0,D:2,E:4,F:5,G:7,A:9,B:11},
+parse=str=>str.trim().split(/\s+/).map(x=>{const m=/^([A-G])([#b]?)(\d)(?::(\d*\.?\d+))?$/.exec(x);return{m:12*(+m[3]+1)+NM[m[1]]+(m[2]==='#'?1:m[2]==='b'?-1:0),d:m[4]?+m[4]:1}}),
+CL=[
+{name:'歓喜の歌',by:'ベートーヴェン「交響曲第9番」（1824）',bpm:100,s:'E4 E4 F4 G4 G4 F4 E4 D4 C4 C4 D4 E4 E4:1.5 D4:.5 D4:2 E4 E4 F4 G4 G4 F4 E4 D4 C4 C4 D4 E4 D4:1.5 C4:.5 C4:2'},
+{name:'きらきら星',by:'フランス民謡「ああ、お母さん聞いて」（18世紀）',bpm:100,s:'C4 C4 G4 G4 A4 A4 G4:2 F4 F4 E4 E4 D4 D4 C4:2 G4 G4 F4 F4 E4 E4 D4:2 C4 C4 G4 G4 A4 A4 G4:2 F4 F4 E4 E4 D4 D4 C4:2'},
+{name:'エリーゼのために',by:'ベートーヴェン（1810頃）',bpm:72,s:'E5:.5 D#5:.5 E5:.5 D#5:.5 E5:.5 B4:.5 D5:.5 C5:.5 A4:2 C4:.5 E4:.5 A4:.5 B4:2 E4:.5 G#4:.5 B4:.5 C5:2 E5:.5 D#5:.5 E5:.5 D#5:.5 E5:.5 B4:.5 D5:.5 C5:.5 A4:2 C4:.5 E4:.5 A4:.5 B4:2 E4:.5 C5:.5 B4:.5 A4:3'},
+{name:'トルコ行進曲',by:'モーツァルト「ピアノソナタ第11番」第3楽章（1783頃）',bpm:84,s:'B4:.5 A4:.5 G#4:.5 A4:.5 C5:2 D5:.5 C5:.5 B4:.5 C5:.5 E5:2 F5:.5 E5:.5 D#5:.5 E5:.5 B5:.5 A5:.5 G#5:.5 A5:.5 B5:.5 A5:.5 G#5:.5 A5:.5 C6:2'},
+{name:'カエルの歌',by:'ドイツ民謡',bpm:104,s:'C4 D4 E4 F4 E4 D4 C4:2 E4 F4 G4 A4 G4 F4 E4:2 C4 C4 C4 C4 C4:.5 C4:.5 D4:.5 D4:.5 E4:.5 E4:.5 F4:.5 F4:.5 E4 D4 C4:2'},
+{name:'フレール・ジャック',by:'フランス民謡',bpm:108,s:'C4 D4 E4 C4 C4 D4 E4 C4 E4 F4 G4:2 E4 F4 G4:2 G4:.5 A4:.5 G4:.5 F4:.5 E4 C4 G4:.5 A4:.5 G4:.5 F4:.5 E4 C4 C4 G3 C4:2 C4 G3 C4:2'},
+{name:'ジングルベル',by:'J.L.ピアポント（1857）',bpm:120,s:'E4 E4 E4:2 E4 E4 E4:2 E4 G4 C4:1.5 D4:.5 E4:4 F4 F4 F4:1.5 F4:.5 F4 E4 E4 E4:.5 E4:.5 E4 D4 D4 E4 D4:2 G4:2'},
+{name:'メリーさんのひつじ',by:'アメリカの童謡（1830年代）',bpm:112,s:'E4 D4 C4 D4 E4 E4 E4:2 D4 D4 D4:2 E4 G4 G4:2 E4 D4 C4 D4 E4 E4 E4 E4 D4 D4 E4 D4 C4:3'},
+{name:'ロンドン橋',by:'イギリス民謡',bpm:112,s:'G4:1.5 A4:.5 G4 F4 E4 F4 G4:2 D4 E4 F4:2 E4 F4 G4:2 G4:1.5 A4:.5 G4 F4 E4 F4 G4:2 D4 G4 E4 C4:2'}
+].map(c=>{const a=parse(c.s);return{...c,m:a.map(x=>x.m),d:a.map(x=>x.d)}}),
+songs=NOR.concat(CL.map(c=>c.name)),lv=['初級','中級','上級'],
 tracks=[
 [0,4,7,4,2,5,9,7,4,7,11,9,5,4,2,0,7,9,7,4,5,2,5,7,9,7,4,2,5,4,2,0],
 [4,7,9,7,2,4,5,2,0,4,7,11,9,7,5,4,9,11,9,7,5,7,4,2,0,2,4,7,5,4,2,0],
@@ -131,7 +176,8 @@ settings=[{bpm:72,n:16,hints:3,guide:1},{bpm:96,n:24,hints:2,guide:1},{bpm:132,n
 CH={bpm:[66,84,108],n:32,hints:2,ramp:.05,phrase:8,life:3},
 INFO=['3曲から選んで、決まったメロディーを追いかける練習モード。ライフはありません。',
 '毎回ちがうランダムな32音。ミスでライフ-1、0でゲームオーバー。8音ごとにテンポアップ、10コンボでライフ回復。',
-'今日だけの32音（全員同じメロディー）。同じ条件でスコアを友だちと比べよう。ルールはチャレンジと同じ。'],
+'今日だけの32音（全員同じメロディー）。同じ条件でスコアを友だちと比べよう。ルールはチャレンジと同じ。',
+'好きなYouTube動画に合わせて自由に弾く練習モード。速度変更・くり返し・聞き取り表示つき。'],
 rankOf=p=>p===100?'S PERFECT':p>=90?'A GREAT':p>=70?'B GOOD':p>=50?'C NICE':'D TRY AGAIN',
 mult=()=>1+Math.min(3,Math.floor(combo/5)),
 today=()=>{const d=new Date();return d.getFullYear()*10000+(d.getMonth()+1)*100+d.getDate()},
@@ -139,27 +185,48 @@ md=()=>(ymd%10000/100|0)+'/'+ymd%100,
 ls=(k,v)=>{try{return v===undefined?localStorage.getItem(k):localStorage.setItem(k,v)}catch{return null}},
 load=()=>{try{return JSON.parse(ls('mofupitch2')||'{}')||{}}catch{return{}}},
 here=()=>{try{return window.top===window&&/^https?:$/.test(location.protocol)?location.href.split('#')[0]:''}catch{return''}};
-let audio,master,voices=new Set(),run=0,state='idle',raf=0,mode=0,level=0,song=0,notes=[],times=[],beats=[],answers=[],startAt=0,end=0,current=-1,
+let audio,master,wave,keepEl,midis=[],durs=null,unit=.5,voices=new Set(),run=0,state='idle',raf=0,mode=0,level=0,song=0,notes=[],times=[],beats=[],answers=[],startAt=0,end=0,current=-1,
 correct=0,combo=0,bestCombo=0,score=0,lives=3,hints=0,hinted=false,guide=-1,ymd=today();
 const keyEls=[],dotEls=[];
 /* ---- audio ---- */
+const BASE=72,IOS=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1),
+volGain=()=>Math.pow(($('vol').value||85)/100,1.5)*1.1,cls=()=>song>=NOR.length?CL[song-NOR.length]:null;
 function pitch(n){return 440*Math.pow(2,(n-69)/12)}
-async function unlock(){if(!audio){const AC=window.AudioContext||window.webkitAudioContext;if(!AC)throw Error('Audio unavailable');audio=new AC();master=audio.createGain();master.gain.value=.5;master.connect(audio.destination)}if(audio.state!=='running')await audio.resume();if(audio.state!=='running')throw Error('Audio suspended')}
-function tone(m,t,d,v=.19,type='piano'){
-const g=audio.createGain();g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(v,t+.012);g.gain.exponentialRampToValueAtTime(.0001,t+d);g.connect(master);
-const os=[];for(const [ratio,amount] of type==='piano'?[[1,1],[2,.18],[3,.07]]:[[1,1]]){const o=audio.createOscillator(),a=audio.createGain();o.frequency.value=pitch(m)*ratio;o.type=type==='bass'?'triangle':'sine';a.gain.value=amount;o.connect(a);a.connect(g);o.start(t);o.stop(t+d+.03);os.push(o);voices.add(o);o.onended=()=>{voices.delete(o);o.disconnect();a.disconnect();if(os.every(x=>!voices.has(x)))g.disconnect()}}
-}
+function silentWav(){const n=8000,b=new Uint8Array(44+n*2),v=new DataView(b.buffer),w=(o,t)=>[...t].forEach((c,i)=>v.setUint8(o+i,c.charCodeAt(0)));
+w(0,'RIFF');v.setUint32(4,36+n*2,true);w(8,'WAVEfmt ');v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);v.setUint32(24,8000,true);v.setUint32(28,16000,true);v.setUint16(32,2,true);v.setUint16(34,16,true);w(36,'data');v.setUint32(40,n*2,true);
+return URL.createObjectURL(new Blob([b],{type:'audio/wav'}))}
+/* iPhoneのマナーモードでもWeb Audioが鳴るように、無音のaudio要素を再生して「再生」カテゴリにする */
+function keepAlive(){try{if(navigator.audioSession)navigator.audioSession.type='playback'}catch{}
+try{if(!keepEl){keepEl=new Audio(silentWav());keepEl.loop=true;keepEl.setAttribute('playsinline','')}const p=keepEl.play();if(p&&p.catch)p.catch(()=>{})}catch{}}
+function updAudio(){const b=$('snd');if(!b)return;const on=!!audio&&audio.state==='running';b.className=on?'on':'off';b.textContent=on?'🔊 音テスト':'🔇 音を有効にする'}
+function ensure(){if(audio)return;const AC=window.AudioContext||window.webkitAudioContext;if(!AC)throw Error('Audio unavailable');
+audio=new AC({latencyHint:'interactive'});master=audio.createGain();master.gain.value=volGain();
+const comp=audio.createDynamicsCompressor();comp.threshold.value=-16;comp.knee.value=12;comp.ratio.value=5;comp.attack.value=.003;comp.release.value=.2;master.connect(comp);comp.connect(audio.destination);
+const re=new Float32Array([0,1,.62,.4,.27,.16,.1,.07,.04,.025]);wave=audio.createPeriodicWave(re,new Float32Array(re.length));audio.onstatechange=updAudio}
+async function unlock(){ensure();if(IOS)keepAlive();if(audio.state!=='running')await Promise.race([audio.resume(),new Promise(r=>setTimeout(r,1500))]);updAudio();if(audio.state!=='running')throw Error('Audio suspended')}
+function tone(m,t,d,v=.3,type='piano'){
+const f=pitch(m),o=audio.createOscillator(),g=audio.createGain();let n=o;o.frequency.value=f;
+if(type==='piano'){o.setPeriodicWave(wave);const fl=audio.createBiquadFilter();fl.type='lowpass';fl.Q.value=.5;fl.frequency.setValueAtTime(Math.min(10000,f*16),t);fl.frequency.exponentialRampToValueAtTime(Math.max(700,f*3),t+Math.min(d,1));o.connect(fl);n=fl;
+g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(v,t+.006);g.gain.exponentialRampToValueAtTime(v*.4,t+Math.max(.03,Math.min(.25,d*.5)));g.gain.exponentialRampToValueAtTime(.0001,t+d)}
+else{o.type=type==='bass'?'triangle':type==='buzz'?'sawtooth':'sine';if(type==='buzz'){const fl=audio.createBiquadFilter();fl.type='lowpass';fl.frequency.value=1600;o.connect(fl);n=fl}
+g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(v,t+.006);g.gain.exponentialRampToValueAtTime(.0001,t+d)}
+n.connect(g);g.connect(master);o.start(t);o.stop(t+d+.05);voices.add(o);
+o.onended=()=>{voices.delete(o);try{o.disconnect();if(n!==o)n.disconnect();g.disconnect()}catch{}}}
 function silence(){for(const o of voices){try{o.stop()}catch{}}voices.clear()}
-function sfx(k){if(!audio)return;const t=audio.currentTime+.005;if(k==='ok'){tone(96,t,.12,.045,'tick');tone(103,t+.06,.16,.045,'tick')}else if(k==='ng')tone(38,t,.26,.14,'bass');else if(k==='over'){tone(52,t,.5,.16,'bass');tone(47,t+.25,.7,.16,'bass')}}
+function sfx(k){if(!audio)return;const t=audio.currentTime+.005;if(k==='ok'){tone(BASE+24,t,.12,.12,'tick');tone(BASE+31,t+.06,.16,.12,'tick')}else if(k==='ng')tone(50,t,.28,.2,'buzz');else if(k==='over'){tone(55,t,.45,.22,'buzz');tone(48,t+.25,.7,.22,'buzz')}}
 /* ---- melody ---- */
 function rng(a){return()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
 function genMelody(r,l,n){const root=l===0?0:Math.floor(r()*12),leapP=[.1,.18,.3][l],altP=[0,.1,.22][l],out=[];let d=3+Math.floor(r()*5);
 for(let i=0;i<n;i++){if(i){const o=d;d+=r()<leapP?(r()<.5?-1:1)*(3+Math.floor(r()*3)):[-2,-1,-1,1,1,2][Math.floor(r()*6)];if(d<0)d=-d;if(d>13)d=26-d;if(d===o)d+=d<7?1:-1}
 let p=(root+white[d%7])%12;if(r()<altP){const q=(p+(r()<.5?1:11))%12;if(q!==out[i-1])p=q}if(i===n-1)p=root;out.push(p)}
 return out}
-function makeNotes(){if(mode===0){const shift=level===0?0:Math.floor(Math.random()*12);return tracks[song].slice(0,settings[level].n).map((n,i)=>{const altered=level===2&&i%7===5?n+1:n;return (altered+shift)%12})}
+function makeNotes(){const c=mode===0?cls():null;durs=null;
+if(c){let sh=0;if(level>0){sh=Math.floor(Math.random()*12);if(sh>6)sh-=12}let m=c.m.map(x=>x+sh);const lo=Math.min(...m),hi=Math.max(...m);if(lo<60)m=m.map(x=>x+12);else if(hi>88&&lo-12>=55)m=m.map(x=>x-12);midis=m;durs=c.d.slice();return m.map(x=>x%12)}
+const r=makeOrig();midis=r.map(n=>BASE+n);return r}
+function makeOrig(){if(mode===0){const shift=level===0?0:Math.floor(Math.random()*12);return tracks[song].slice(0,settings[level].n).map((n,i)=>{const altered=level===2&&i%7===5?n+1:n;return (altered+shift)%12})}
 return genMelody(rng(mode===2?ymd*7+level*131+17:(Math.random()*4294967296)>>>0),level,CH.n)}
-function plan(){times=[];beats=[];let t=0;notes.forEach((_,i)=>{const bpm=mode?CH.bpm[level]*(1+CH.ramp*Math.floor(i/CH.phrase)):settings[level].bpm,b=60/bpm;times.push(t);beats.push(b);t+=b});end=t}
+function bpmOf(l){const c=cls();return mode?CH.bpm[l]:c?Math.round(c.bpm*[.75,1,1.25][l]):settings[l].bpm}
+function plan(){times=[];beats=[];let t=0;notes.forEach((_,i)=>{const bpm=mode?CH.bpm[level]*(1+CH.ramp*Math.floor(i/CH.phrase)):bpmOf(level),b=60/bpm*(durs?durs[i]:1);times.push(t);beats.push(b);t+=b});end=t;unit=60/(mode?CH.bpm[level]:bpmOf(level))}
 /* ---- ui ---- */
 function keys(){for(let i=0;i<12;i++){const k=document.createElement('button');k.className='key '+(white.includes(i)?'white':'black');k.type='button';k.innerHTML=names[i]+'<span>'+letters[i]+' / '+pc[i].toUpperCase()+'</span>';k.setAttribute('aria-label',names[i]+' '+letters[i]);if(i in black)k.style.left=black[i]*100/7+'%';
 k.addEventListener('pointerdown',e=>{e.preventDefault();press(i)});k.addEventListener('click',e=>{if(e.detail===0)press(i)});keyEls[i]=k;$('keys').append(k)}}
@@ -168,7 +235,7 @@ function clearHints(){keyEls.forEach(k=>k.classList.remove('hint','guide'))}
 function setMessage(phase,message,hint){$('phase').textContent=phase;$('message').textContent=message;$('hint').textContent=hint}
 function say(cls,txt){const j=$('judge');j.className='';void j.offsetWidth;j.className='show '+cls;j.textContent=txt}
 function readSel(){mode=Number($('mode').value);level=Number($('level').value);song=$('song').selectedIndex}
-const total=()=>mode?CH.n:settings[level].n,hintsFor=()=>mode?CH.hints:settings[level].hints,hearts=()=>'♥'.repeat(Math.max(0,lives))+'♡'.repeat(CH.life-Math.max(0,lives)),
+const total=()=>mode?CH.n:cls()?cls().m.length:settings[level].n,hintsFor=()=>mode?CH.hints:settings[level].hints,hearts=()=>'♥'.repeat(Math.max(0,lives))+'♡'.repeat(CH.life-Math.max(0,lives)),
 recKey=()=>mode===0?'s'+song+level:mode===1?'c'+level:'d'+ymd+level;
 function resetDisplay(n){$('dots').replaceChildren();dotEls.length=0;for(let i=0;i<n;i++){const d=document.createElement('i');d.className='dot';$('dots').append(d);dotEls.push(d)}
 $('pts').textContent='0';$('score').textContent='0%';$('count').textContent='0 / '+n;$('combo').textContent='0';$('mult').textContent='×1';$('fill').style.width='0%';$('meterfill').style.transform='scaleX(0)';$('meter').className='';$('judge').className='';
@@ -182,9 +249,10 @@ row('',lv,true);
 songs.forEach((s,i)=>row(s,[0,1,2].map(l=>{let r=db['s'+i+l];if(!r){const g=Number(ls('mofupitch:'+i+':'+l)||0);if(g)r={p:g,pts:0}}return r?rankOf(r.p)[0]+(r.pts?' '+fmt(r.pts):''):'—'})));
 row('チャレンジ',[0,1,2].map(l=>{const r=db['c'+l];return r?fmt(r.pts)+(r.clear?' ★':''):'—'}));
 row('デイリー '+md(),[0,1,2].map(l=>{const r=db['d'+ymd+l];return r?fmt(r.pts)+(r.clear?' ★':''):'—'}))}
-function sync(){readSel();$('songwrap').hidden=mode>0;$('lifebox').hidden=mode===0;$('bestbox').hidden=mode>0;
-[...$('level').options].forEach((o,i)=>o.textContent=lv[i]+' · '+(i?'全12音':'白鍵')+' / '+(mode?CH.bpm[i]+'→'+Math.round(CH.bpm[i]*(1+CH.ramp*3))+' BPM':settings[i].bpm+' BPM'));
-$('mode').options[2].textContent='今日のデイリー（'+md()+'）';$('modeinfo').textContent=INFO[mode];
+function sync(){readSel();$('songwrap').hidden=mode!==0;$('lifebox').hidden=mode===0||mode===3;$('bestbox').hidden=mode>0;
+$('yt').hidden=mode!==3;$('stage').hidden=mode===3;$('records').hidden=mode===3;$('levelwrap').hidden=mode===3;$('start').hidden=mode===3;$('stop').hidden=mode===3;if(mode!==3){ytUnload();micOff()}
+const c=mode===0?cls():null;[...$('level').options].forEach((o,i)=>o.textContent=lv[i]+' · '+(c?(i?'移調':'原調'):i?'全12音':'白鍵')+' / '+(mode?CH.bpm[i]+'→'+Math.round(CH.bpm[i]*(1+CH.ramp*3))+' BPM':bpmOf(i)+' BPM'));
+$('mode').options[2].textContent='今日のデイリー（'+md()+'）';$('modeinfo').textContent=mode===0&&c?c.by+'（著作権切れ）の旋律を、元のリズムで追いかける練習モード。ライフなし。初級は原曲の調、中級・上級は毎回ちがう調に移調されます。':INFO[mode];
 resetDisplay(total());renderRecords();setMessage('READY','鍵盤を触って音を試そう','プレイすると曲が始まります。1音ずつ、次の音が鳴る前に答えてください。')}
 function drawMeter(el){if(current<0)return;const t=Math.min(1,Math.max(0,(el-times[current])/beats[current]));$('meterfill').style.transform='scaleX('+(1-t)+')';$('meter').className=answers[current]?'done':t<.35?'z1':t<.7?'z2':'z3'}
 /* ---- game ---- */
@@ -196,7 +264,7 @@ answers[i]={input,ok,pts:gain};clearHints();dotEls[i].className='dot '+(ok?'ok':
 if(input!==null)setMessage(ok?'CORRECT':'MISS',ok?'正解！':'正解は '+names[notes[i]],ok?'次の音を待とう':'次の音に集中しよう');
 if(!ok&&mode&&lives<=0)finish(true)}
 function advance(){if(state!=='playing'&&state!=='countdown')return;const el=audio.currentTime-startAt;
-if(el<0){setMessage('GET READY',String(Math.max(1,Math.ceil(-el/beats[0]))),guide>=0?'スタート音は「'+names[guide]+'」（光っている鍵盤）':'スタート音のヒントはありません。耳をすませよう');return}
+if(el<0){setMessage('GET READY',String(Math.max(1,Math.ceil(-el/unit))),guide>=0?'スタート音は「'+names[guide]+'」（光っている鍵盤）':'スタート音のヒントはありません。耳をすませよう');return}
 if(state==='countdown'){state='playing';if(guide>=0)keyEls[guide].classList.remove('guide')}
 if(el>=end){for(let k=Math.max(current,0);k<notes.length&&state==='playing';k++)judge(k,null);if(state==='playing')finish(false);return}
 let i=Math.max(current,0);while(i+1<notes.length&&el>=times[i+1])i++;
@@ -207,16 +275,16 @@ async function start(){if(state==='playing'||state==='countdown'||state==='loadi
 try{await unlock()}catch{if(run===token){state='idle';controls(false);setMessage('AUDIO','音声を開始できません','音量とブラウザの設定を確認して再試行してください')}return}
 if(run!==token)return;silence();clearHints();readSel();ymd=today();ls('mofupitch:seen','1');$('how').open=false;
 notes=makeNotes();plan();answers=Array(notes.length).fill(null);correct=combo=bestCombo=score=0;current=-1;hinted=false;resetDisplay(notes.length);
-guide=(mode?level<2:settings[level].guide)?notes[0]:-1;startAt=audio.currentTime+beats[0]*3+.08;
-for(let j=3;j>0;j--)tone(81,startAt-j*beats[0],.12,.065,'tick');
-notes.forEach((n,i)=>{const t=startAt+times[i];tone(60+n,t,beats[i]*.82,.24);if(i%2===0)tone(36+notes[i-i%4],t,beats[i]*1.7,.045,'bass');tone(84,t,.07,.018,'tick')});
+guide=(mode?level<2:settings[level].guide)?notes[0]:-1;startAt=audio.currentTime+unit*3+.08;
+for(let j=3;j>0;j--)tone(BASE+9,startAt-j*unit,.12,.16,'tick');
+notes.forEach((n,i)=>{const t=startAt+times[i];tone(midis[i],t,beats[i]*(durs?.95:.82),.5);if(!durs){if(i%2===0)tone(BASE-24+notes[i-i%4],t,beats[i]*1.7,.14,'bass');tone(BASE+12,t,.07,.05,'tick')}});
 if(guide>=0)keyEls[guide].classList.add('guide');
 state='countdown';tick()}
 function press(i){if(state==='loading'||state==='countdown'){flash(i,'pressed');return}
-if(state==='playing'){advance();if(state==='playing'&&current>=0&&!answers[current]){const ok=notes[current]===i,t=Math.min(1,Math.max(0,(audio.currentTime-startAt-times[current])/beats[current]));flash(i,ok?'right':'wrong');tone(60+i,audio.currentTime+.005,.20,.12);sfx(ok?'ok':'ng');judge(current,i,t)}else flash(i,'pressed');return}
-flash(i,'pressed');unlock().then(()=>{if(state==='idle'||state==='done')tone(60+i,audio.currentTime+.005,.38,.2)}).catch(()=>setMessage('AUDIO','音声を開始できません','ブラウザの設定を確認してください'))}
+if(state==='playing'){advance();if(state==='playing'&&current>=0&&!answers[current]){const ok=notes[current]===i,t=Math.min(1,Math.max(0,(audio.currentTime-startAt-times[current])/beats[current]));flash(i,ok?'right':'wrong');tone(BASE+i,audio.currentTime+.005,.3,.4);sfx(ok?'ok':'ng');judge(current,i,t)}else flash(i,'pressed');return}
+flash(i,'pressed');unlock().then(()=>{if(state==='idle'||state==='done')tone(BASE+i,audio.currentTime+.005,mode===3?1.2:.6,.45)}).catch(()=>setMessage('AUDIO','音声を開始できません','ブラウザの設定を確認してください'))}
 function useHint(){if(state!=='playing'||current<0||answers[current]||hinted||hints<=0)return;hinted=true;hints--;
-const ds=(level===0?white:[0,1,2,3,4,5,6,7,8,9,10,11]).filter(x=>x!==notes[current]).sort(()=>Math.random()-.5).slice(0,2);[notes[current],...ds].forEach(k=>keyEls[k].classList.add('hint'));say('hint','HINT 光っている3つのどれか！');update()}
+const ds=(level===0&&!cls()?white:[0,1,2,3,4,5,6,7,8,9,10,11]).filter(x=>x!==notes[current]).sort(()=>Math.random()-.5).slice(0,2);[notes[current],...ds].forEach(k=>keyEls[k].classList.add('hint'));say('hint','HINT 光っている3つのどれか！');update()}
 function finish(over){state='done';cancelAnimationFrame(raf);controls(false);clearHints();if(over){silence();sfx('over')}update();
 const n=notes.length,p=Math.round(100*correct/n),played=answers.filter(Boolean),miss=played.filter(a=>a.input===null).length,wrong=played.length-correct-miss,rank=rankOf(p);
 const db=load(),key=recKey(),old=db[key]||{p:0,pts:0};if(mode===0){const g=Number(ls('mofupitch:'+song+':'+level)||0);if(g>old.p)old.p=g}
@@ -230,6 +298,56 @@ const grid=[];for(let k=0;k<n;k+=8)grid.push(answers.slice(k,k+8).map(a=>!a?'⬛
 $('sharetext').value=['🎹 おとあてピアノ '+ttl,(over?'GAME OVER':rank.split(' ')[0]+' '+p+'%')+' / '+fmt(score)+'pt / 最大コンボ '+bestCombo,...grid,here()].filter(Boolean).join('\n');$('sharemsg').textContent='';
 $('best').textContent=db[key].pts?fmt(db[key].pts):'—';renderRecords();$('result').hidden=false;try{$('result').scrollIntoView({block:'nearest',behavior:'smooth'})}catch{}}
 function stop(){++run;state='idle';cancelAnimationFrame(raf);silence();controls(false);current=-1;answers=[];hinted=false;$('result').hidden=true;sync()}
+/* ---- YouTube ---- */
+let ytf=null,ytIv=0,ytLoop=0;const yt={t:0,live:false,a:null,b:null},YTO='https://www.youtube-nocookie.com',tm=x=>Math.floor(x/60)+':'+String(Math.floor(x%60)).padStart(2,'0');
+function ytId(u){u=(u||'').trim();if(/^[\w-]{11}$/.test(u))return{id:u,start:0};
+try{const x=new URL(/^https?:\/\//i.test(u)?u:'https://'+u),h=x.hostname.replace(/^(www\.|m\.|music\.)/,'');let id='';
+if(h==='youtu.be')id=x.pathname.slice(1).split('/')[0];else if(h==='youtube.com'||h==='youtube-nocookie.com'){if(x.pathname==='/watch')id=x.searchParams.get('v')||'';else{const m=/^\/(?:embed|shorts|live|v)\/([\w-]{11})/.exec(x.pathname);if(m)id=m[1]}}
+if(!/^[\w-]{11}$/.test(id))return null;const tp=x.searchParams.get('t')||x.searchParams.get('start')||'',mm=/^(?:(\d+)h)?(?:(\d+)m)?(?:(\d+)s?)?$/.exec(tp);
+return{id,start:mm&&tp?(+mm[1]||0)*3600+(+mm[2]||0)*60+(+mm[3]||0):0}}catch{return null}}
+function ytPost(o){try{if(ytf&&ytf.contentWindow)ytf.contentWindow.postMessage(JSON.stringify(Object.assign({id:1,channel:'widget'},o)),YTO)}catch{}}
+const ytCmd=(func,args)=>ytPost({event:'command',func,args:args||[]});
+function ytUnload(){clearInterval(ytIv);clearInterval(ytLoop);ytIv=ytLoop=0;if(ytf){ytf.remove();ytf=null}yt.live=false;yt.t=0;yt.a=yt.b=null;$('ytbox').hidden=true;$('ytmsg').textContent='';ytAB()}
+function ytAB(){$('ytabv').textContent=yt.a==null?'':'A '+tm(yt.a)+(yt.b!=null?' – B '+tm(yt.b):'');$('yta').classList.toggle('on',yt.a!=null);$('ytb').classList.toggle('on',yt.b!=null)}
+function ytLoad(){const r=ytId($('yturl').value);const msg=$('ytmsg');
+if(!r){msg.textContent='YouTubeのURLを認識できません。動画ページのURL（youtube.com/watch?v=… や youtu.be/…）を貼り付けてください。';return}
+unlock().catch(()=>{});ls('mofupitch:yt',$('yturl').value.trim());ytUnload();
+const f=document.createElement('iframe'),origin=/^https?:$/.test(location.protocol)?'&origin='+encodeURIComponent(location.origin):'';
+f.src=YTO+'/embed/'+r.id+'?enablejsapi=1&playsinline=1&rel=0'+(r.start?'&start='+r.start:'')+origin;f.title='YouTube動画';f.allow='autoplay; encrypted-media; picture-in-picture; fullscreen';f.allowFullscreen=true;f.referrerPolicy='strict-origin-when-cross-origin';
+let tries=0;f.onload=()=>{ytIv=setInterval(()=>{if(yt.live||++tries>40){clearInterval(ytIv);return}ytPost({event:'listening'})},500);ytCmd('setPlaybackRate',[curRate()])};
+$('ytframe').replaceChildren(f);ytf=f;$('ytbox').hidden=false;
+msg.innerHTML='';const a=document.createElement('a');a.href='https://www.youtube.com/watch?v='+r.id;a.target='_blank';a.rel='noopener noreferrer';a.textContent='再生できないときは YouTube で開く ↗';msg.append(a);
+ytLoop=setInterval(()=>{if(yt.a!=null&&yt.b!=null&&yt.b>yt.a&&yt.live&&yt.t>=yt.b){yt.t=yt.a;ytCmd('seekTo',[yt.a,true])}},120)}
+const curRate=()=>Number((document.querySelector('.ytrow [data-rate].on')||{dataset:{rate:1}}).dataset.rate);
+window.addEventListener('message',e=>{if(!ytf||e.source!==ytf.contentWindow)return;let d=e.data;if(typeof d==='string'){try{d=JSON.parse(d)}catch{return}}if(!d||typeof d!=='object')return;
+if(d.event==='onReady')ytPost({event:'listening'});
+if(d.event==='infoDelivery'&&d.info&&typeof d.info.currentTime==='number'){yt.live=true;yt.t=d.info.currentTime}
+else if(d.event==='onError'){const c=d.info;$('ytmsg').textContent=(c===101||c===150||c===153)?'この動画は埋め込み再生が許可されていません。「YouTubeで開く」から再生してください（音当て機能は埋め込み動画のみ）。':'動画を再生できませんでした（エラー '+c+'）。別の動画を試してください。'}});
+document.querySelectorAll('.ytrow [data-rate]').forEach(b=>b.onclick=()=>{document.querySelectorAll('.ytrow [data-rate]').forEach(x=>x.classList.toggle('on',x===b));ytCmd('setPlaybackRate',[Number(b.dataset.rate)])});
+$('yta').onclick=()=>{if(!yt.live){$('ytmsg').textContent='動画の読み込み後に使えます。';return}yt.a=yt.t;if(yt.b!=null&&yt.b<=yt.a)yt.b=null;ytAB()};
+$('ytb').onclick=()=>{if(!yt.live){$('ytmsg').textContent='動画の読み込み後に使えます。';return}if(yt.a==null)yt.a=0;if(yt.t<=yt.a+.5){$('ytmsg').textContent='B は A より後ろで押してください。';return}yt.b=yt.t;ytAB();ytCmd('seekTo',[yt.a,true])};
+$('ytclr').onclick=()=>{yt.a=yt.b=null;ytAB()};
+$('ytload').onclick=ytLoad;$('yturl').onkeydown=e=>{if(e.key==='Enter')ytLoad()};$('yturl').value=ls('mofupitch:yt')||'';
+/* ---- mic (聞き取り) ---- */
+let mic=null;
+async function micOn(){try{await unlock();if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia)throw Error('no mic api');
+const st=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}}),src=audio.createMediaStreamSource(st),an=audio.createAnalyser();
+an.fftSize=8192;an.smoothingTimeConstant=.5;src.connect(an);mic={st,src,an,fb:new Float32Array(an.frequencyBinCount),sm:new Float32Array(12),cand:-2,n:0,last:-1,iv:setInterval(micLoop,60)};
+$('mic').textContent='⏹ 聞き取りを停止';$('mic').classList.add('on');$('heard').textContent='…'}
+catch(e){$('ytmsg').textContent='マイクを使えませんでした。ブラウザのマイク許可を確認してください（https のページでのみ使えます）。'}}
+function micOff(){if(!mic)return;clearInterval(mic.iv);try{mic.src.disconnect();mic.st.getTracks().forEach(t=>t.stop())}catch{}mic=null;keyEls.forEach(k=>k.classList.remove('heard'));$('mic').textContent='🎤 音を聞き取って鍵盤を光らせる';$('mic').classList.remove('on');$('heard').textContent='—'}
+function micLoop(){if(!mic||!audio)return;const{an,fb,sm}=mic;an.getFloatFrequencyData(fb);const bw=audio.sampleRate/an.fftSize,ch=new Float32Array(12);
+for(let k=Math.max(1,Math.floor(80/bw));k<Math.min(fb.length-1,Math.ceil(2400/bw));k++){const b=fb[k];if(b<-85||b<fb[k-1]||b<fb[k+1])continue;const a=fb[k-1],c=fb[k+1],den=a-2*b+c,off=den?.5*(a-c)/den:0,m=69+12*Math.log2((k+off)*bw/440),r=Math.round(m);if(Math.abs(m-r)>.42)continue;ch[((r%12)+12)%12]+=Math.pow(10,b/20)}
+let mx=0;for(let i=0;i<12;i++){sm[i]=sm[i]*.5+ch[i]*.5;if(sm[i]>mx)mx=sm[i]}
+const on=[];if(mx>.002){const idx=[...sm.keys()].sort((x,y)=>sm[y]-sm[x]);for(const i of idx.slice(0,3))if(sm[i]>=mx*.5)on.push(i)}
+keyEls.forEach((k,i)=>k.classList.toggle('heard',on.includes(i)));$('heard').textContent=on.length?on.map(i=>names[i]).join(' '):'—';
+const top=on.length?on[0]:-1;if(top!==mic.cand){mic.cand=top;mic.n=0}else if(++mic.n===2){if(top<0)mic.last=-1;else if(top!==mic.last){mic.last=top;const t=$('trail'),e=document.createElement('span');e.textContent=names[top];t.append(e);while(t.children.length>16)t.firstChild.remove()}}}
+$('mic').onclick=()=>mic?micOff():micOn();
+/* ---- audio ui ---- */
+['pointerup','touchend','click','keydown'].forEach(ev=>addEventListener(ev,()=>{if(!audio||audio.state!=='running')unlock().catch(()=>{})},{passive:true}));
+$('snd').onclick=async()=>{try{await unlock();const t=audio.currentTime+.03;[0,4,7,12].forEach((k,j)=>tone(BASE+k,t+j*.17,.6,.45))}catch{$('snd').textContent='⚠ 音が出せません（端末の音量・マナーモードを確認）'}};
+$('vol').value=ls('mofupitch:vol')||85;$('vol').oninput=()=>{ls('mofupitch:vol',$('vol').value);if(master)master.gain.value=volGain()};
+(()=>{const sg=(label,arr)=>{const g=document.createElement('optgroup');g.label=label;arr.forEach(n=>{const o=document.createElement('option');o.textContent=n;g.append(o)});$('song').append(g)};sg('オリジナル',NOR);sg('クラシック・民謡（著作権切れ）',CL.map(c=>c.name))})();
 $('start').onclick=start;$('again').onclick=start;$('stop').onclick=stop;$('hintbtn').onclick=useHint;
 ['mode','level','song'].forEach(id=>$(id).onchange=()=>{if(state==='done')stop();else sync()});
 $('share').onclick=async()=>{const t=$('sharetext').value,m=$('sharemsg');try{if(navigator.share){await navigator.share({text:t});return}}catch(e){if(e&&e.name==='AbortError')return}
@@ -237,6 +355,6 @@ try{await navigator.clipboard.writeText(t);m.textContent='コピーしました�
 document.addEventListener('keydown',e=>{if(e.repeat||e.ctrlKey||e.metaKey||e.altKey||['SELECT','INPUT','TEXTAREA'].includes(e.target.tagName))return;
 if(e.code==='Space'&&state==='playing'){e.preventDefault();if(document.activeElement&&document.activeElement.blur)document.activeElement.blur();useHint();return}
 let i=e.key.length===1?pc.indexOf(e.key.toLowerCase()):-1;if(i<0&&/^Key[A-Z]$/.test(e.code))i=pc.indexOf(e.code[3].toLowerCase());if(i>=0){e.preventDefault();press(i)}});
-document.addEventListener('visibilitychange',()=>{if(document.hidden&&(state==='playing'||state==='countdown'||state==='loading'))stop()});
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&(state==='playing'||state==='countdown'||state==='loading'))stop();if(!document.hidden&&audio&&audio.state!=='running')audio.resume().catch(()=>{})});
 if(ls('mofupitch:seen'))$('how').open=false;keys();sync();
 })();</script></body></html>
