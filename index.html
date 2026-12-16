@@ -257,7 +257,7 @@ md=()=>(ymd%10000/100|0)+'/'+ymd%100,
 ls=(k,v)=>{try{return v===undefined?localStorage.getItem(k):localStorage.setItem(k,v)}catch{return null}},
 load=()=>{try{return JSON.parse(ls('mofupitch2')||'{}')||{}}catch{return{}}},
 here=()=>{try{return window.top===window&&/^https?:$/.test(location.protocol)?location.href.split('#')[0]:''}catch{return''}};
-let audio,master,vbus,wet,conv,revOn=false,wave,owave,hwave,cosw,keepEl,resuming,midis=[],durs=null,unit=.5,voices=new Set(),run=0,state='idle',raf=0,mode=0,level=0,song=0,notes=[],times=[],beats=[],answers=[],startAt=0,end=0,current=-1,
+let audio,master,vbus,wet,conv,revOn=false,wave,owave,hwave,cosw,keepEl,iosSessionConfigured=false,resuming,midis=[],durs=null,unit=.5,voices=new Set(),run=0,state='idle',raf=0,mode=0,level=0,song=0,notes=[],times=[],beats=[],answers=[],startAt=0,end=0,current=-1,
 correct=0,combo=0,bestCombo=0,score=0,lives=3,hints=0,hinted=false,guide=-1,ymd=today(),padKey=false,padBtn=false;
 const FIRST_KEY=21,LAST_KEY=108,KEY_COUNT=LAST_KEY-FIRST_KEY+1;
 const whiteMidis=Array.from({length:KEY_COUNT},(_,i)=>FIRST_KEY+i).filter(m=>white.includes(m%12));
@@ -265,7 +265,7 @@ const NW=whiteMidis.length,c3=whiteMidis.indexOf(48),c4=whiteMidis.indexOf(60),c
 const desktop=matchMedia('(min-width:900px)').matches;
 function readSettings(){try{return JSON.parse(ls('mofupitch:set')||'{}')||{}}catch{return{}}}
 const {pos:legacyPos,...savedSettings}=readSettings();
-const keyEls=[],dotEls=[],held=new Map(),sustained=new Set(),pendingNotes=new Set(),
+const keyEls=[],dotEls=[],held=new Map(),sustained=new Set(),pendingNotes=new Set(),startupVoices=new Set(),
 SET=Object.assign({
   voice:'piano',vis:desktop?4:2,rangeStart:Number.isFinite(+legacyPos)?c3+Number(legacyPos):desktop?c3:c4,
   lab:'c',rev:25,tr:0,sh:0,bpm:90,strict:0
@@ -288,7 +288,14 @@ w(0,'RIFF');v.setUint32(4,36+n*2,true);w(8,'WAVEfmt ');v.setUint32(16,16,true);v
 return URL.createObjectURL(new Blob([b],{type:'audio/wav'}))}
 /* iOS の古い Safari では再生用のオーディオセッションを HTMLAudioElement から開始する */
 function enableIOSPlayback(){
-  try{if(navigator.audioSession){navigator.audioSession.type='playback';return}}catch{}
+  if(!IOS||iosSessionConfigured)return;
+  try{
+    if(navigator.audioSession){
+      navigator.audioSession.type='playback';
+      iosSessionConfigured=true;
+      return;
+    }
+  }catch{}
   try{
     if(!keepEl){keepEl=new Audio(silentWav());keepEl.loop=true;keepEl.setAttribute('playsinline','')}
     if(keepEl.paused)keepEl.play()?.catch(()=>{});
@@ -297,8 +304,9 @@ function enableIOSPlayback(){
 const reportedLatency=()=> (audio.baseLatency||0)+(audio.outputLatency||0);
 function updLat(){
   if(audio?.state!=='running')return;
-  const ms=Math.round(reportedLatency()*1000);
-  $('lat').textContent=`再生遅延の報告値 約 ${ms} ms`+(audio.outputLatency===undefined?'（ブラウザ内の処理分）':'');
+  const browserMs=Math.round((audio.baseLatency||0)*1000);
+  const outputMs=audio.outputLatency===undefined?'取得不可':`${Math.round(audio.outputLatency*1000)} ms`;
+  $('lat').textContent=`遅延の報告値  ブラウザ内 ${browserMs} ms ／ 音声出力 ${outputMs}`;
 }
 function audibleNow(){
   const stamp=audio.getOutputTimestamp?.(),now=performance.now();
@@ -346,7 +354,9 @@ function ensure(){
   if(audio)return;
   const AC=window.AudioContext||window.webkitAudioContext;
   if(!AC)throw Error('Audio unavailable');
-  audio=new AC({latencyHint:'interactive'});
+  // 0 はブラウザが選べる最小の出力バッファを要求する。
+  try{audio=new AC({latencyHint:0})}
+  catch{audio=new AC({latencyHint:'interactive'})}
   master=audio.createGain();master.gain.value=volGain();
   // サンプルごとのソフトクリップで和音のピークを抑える。先読みバッファは不要。
   const limiter=audio.createWaveShaper();
@@ -361,18 +371,21 @@ function ensure(){
   const W=a=>{const re=new Float32Array(a);return audio.createPeriodicWave(re,new Float32Array(re.length))};
   wave=W([0,1,.62,.4,.27,.16,.1,.07,.04,.025]);owave=W([0,1,.75,.5,.38,0,.2,0,.12]);
   hwave=W([0,1,.72,.56,.42,.32,.24,.18,.13,.1,.07]);cosw=W([0,1]);
-  audio.onstatechange=updAudio;
+  audio.onstatechange=()=>{
+    updAudio();
+    if(audio.state==='running')warmGuitar();
+  };
+  if(audio.state==='running')updAudio();
 }
 async function unlock(){
   ensure();
-  if(audio.state==='running'){updAudio();return}
-  if(IOS)enableIOSPlayback();
+  enableIOSPlayback();
+  if(audio.state==='running')return;
   if(resuming)return resuming;
   let timer;
   const timeout=new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('Audio suspended')),1200)});
   resuming=Promise.race([audio.resume(),timeout]).then(()=>{
     if(audio.state!=='running')throw Error('Audio suspended');
-    updAudio();warmGuitar();
   }).finally(()=>{clearTimeout(timer);resuming=null});
   return resuming;
 }
@@ -399,19 +412,24 @@ function note(m,t,hold,v=.8,vid=SET.voice){
 if(!VO[vid])vid='piano';const V=VO[vid],f=pitch(m),e=audio.createGain(),r=audio.createGain(),src=[],nd=[e,r],pk=v*V.g,
 osc=(fr,ty)=>{const o=audio.createOscillator();o.frequency.value=fr;if(ty)o.type=ty;src.push(o);return o},
 nod=(c,fn)=>{const x=audio['create'+c]();nd.push(x);if(fn)fn(x);return x},
-E=pts=>{e.gain.setValueAtTime(.0001,t);for(const[dt,x]of pts)e.gain.exponentialRampToValueAtTime(Math.max(x,.0001),t+dt)};
+E=([attack,...rest])=>{
+  // 立ち上がりの音量を早く上げ、減衰と余韻には指数カーブを使う。
+  e.gain.setValueAtTime(0,t);
+  e.gain.linearRampToValueAtTime(attack[1],t+attack[0]);
+  for(const [dt,x] of rest)e.gain.exponentialRampToValueAtTime(Math.max(x,.0001),t+dt);
+};
 let dur=Infinity;
 switch(vid){
 case'piano':{dur=Math.max(1.4,Math.min(6,1500/f));const fl=nod('BiquadFilter',x=>{x.type='lowpass';x.Q.value=.5;x.frequency.setValueAtTime(Math.min(11000,f*18),t);x.frequency.exponentialRampToValueAtTime(Math.max(900,f*3.2),t+Math.min(dur,1.2))});
-for(const c of[-1.3,1.3]){const o=osc(f);o.setPeriodicWave(wave);o.detune.value=c;o.connect(fl)}fl.connect(e);E([[.005,pk*.55],[.3,pk*.22],[dur,.0001]]);break}
+for(const c of[-1.3,1.3]){const o=osc(f);o.setPeriodicWave(wave);o.detune.value=c;o.connect(fl)}fl.connect(e);E([[.002,pk*.55],[.3,pk*.22],[dur,.0001]]);break}
 case'epiano':{dur=Math.max(1.6,Math.min(4,1000/f));const c=osc(f),md=osc(f),mg=nod('Gain',x=>{x.gain.setValueAtTime(f*2.2,t);x.gain.exponentialRampToValueAtTime(f*.2,t+1.3)});md.setPeriodicWave(cosw);md.connect(mg);mg.connect(c.frequency);c.connect(e);
 const tn=osc(f*2),tg=nod('Gain',x=>{x.gain.setValueAtTime(.18,t);x.gain.exponentialRampToValueAtTime(.001,t+.35)});tn.connect(tg);tg.connect(e);E([[.004,pk*.8],[.7,pk*.45],[dur,.0001]]);break}
-case'organ':{const o=osc(f);o.setPeriodicWave(owave);o.connect(e);E([[.008,pk*.8]]);break}
+case'organ':{const o=osc(f);o.setPeriodicWave(owave);o.connect(e);E([[.003,pk*.8]]);break}
 case'guitar':{const b=ksBuf(m),s=nod('BufferSource',x=>{x.buffer=b}),fl=nod('BiquadFilter',x=>{x.type='lowpass';x.frequency.value=Math.min(7000,f*9)});src.push(s);s.connect(fl);fl.connect(e);dur=b.duration;e.gain.setValueAtTime(pk,t);break}
 case'harpsi':{dur=Math.max(.9,Math.min(2.4,900/f));const o=osc(f);o.setPeriodicWave(hwave);const fl=nod('BiquadFilter',x=>{x.type='lowpass';x.frequency.value=Math.min(9000,f*9)});o.connect(fl);fl.connect(e);E([[.002,pk],[.12,pk*.5],[dur,.0001]]);break}
 case'musicbox':{dur=2.2;for(const[k,a,d]of[[1,1,2],[3,.22,.5],[5.9,.1,.25]]){const o=osc(f*k),pg=nod('Gain',x=>{x.gain.setValueAtTime(a,t);x.gain.exponentialRampToValueAtTime(.001,t+d)});o.connect(pg);pg.connect(e)}E([[.003,pk*.6],[dur,.0001]]);break}
 case'strings':{const fl=nod('BiquadFilter',x=>{x.type='lowpass';x.Q.value=.4;x.frequency.value=Math.min(5200,f*5)}),lf=osc(5.2),lg=nod('Gain',x=>{x.gain.value=7});lf.connect(lg);
-for(const c of[-8,8]){const o=osc(f,'sawtooth');o.detune.value=c;lg.connect(o.detune);o.connect(fl)}fl.connect(e);E([[.008,pk*.14],[.17,pk*.55]]);break}
+for(const c of[-8,8]){const o=osc(f,'sawtooth');o.detune.value=c;lg.connect(o.detune);o.connect(fl)}fl.connect(e);E([[.003,pk*.14],[.17,pk*.55]]);break}
 case'synth':{const fl=nod('BiquadFilter',x=>{x.type='lowpass';x.Q.value=2.5;x.frequency.setValueAtTime(Math.min(9000,f*10),t);x.frequency.exponentialRampToValueAtTime(Math.min(4000,f*3.5),t+.4)}),a=osc(f,'square'),b=osc(f,'sawtooth');
 a.detune.value=-5;b.detune.value=5;a.connect(fl);b.connect(fl);fl.connect(e);E([[.008,pk*.55],[.3,pk*.38]]);break}}
 e.connect(r);r.connect(vbus);
@@ -574,22 +592,37 @@ state='countdown';tick()}
 function strike(press){
   press.h=note(press.midi,audio.currentTime,null,press.velocity,press.voice);
 }
+function cancelStartupVoices(){
+  for(const h of startupVoices)h.kill();
+  startupVoices.clear();
+}
+function pendingAudioFailed(){
+  pendingNotes.clear();
+  cancelStartupVoices();
+  audioStatus('音声を開始できませんでした。「音をオン」を押して、端末の音量を確認してください。');
+}
 let pendingUnlock;
 function playPending(){
-  if(!pendingNotes.size||pendingUnlock||navigator.userActivation?.isActive===false)return;
-  pendingUnlock=unlock().then(()=>{
+  if(!pendingNotes.size||navigator.userActivation?.isActive===false)return;
+  try{
+    ensure();
+    enableIOSPlayback();
+    const starting=audio.state!=='running';
+    // 最初に許可された操作の中で予約し、再生が始まる最初のバッファから鳴らす。
     for(const press of pendingNotes){
       if(press.releasedAt!==null&&performance.now()-press.releasedAt>240)continue;
       strike(press);
+      if(starting)startupVoices.add(press.h);
       if(press.releasedAt!==null)releasePress(press);
     }
     pendingNotes.clear();
-  }).catch(()=>{
-    pendingNotes.clear();
-    audioStatus('音声を開始できませんでした。「音をオン」を押して、端末の音量を確認してください。');
-  }).finally(()=>{pendingUnlock=null});
+    if(starting&&!pendingUnlock){
+      pendingUnlock=unlock().then(()=>startupVoices.clear())
+        .catch(pendingAudioFailed).finally(()=>{pendingUnlock=null});
+    }
+  }catch{pendingAudioFailed()}
 }
-function keyDown(token,idx,velocity=.85,midi=FIRST_KEY+idx+shift(),canUnlock=true){
+function keyDown(token,idx,{velocity=.85,midi=FIRST_KEY+idx+shift(),canUnlock=true,score=true}={}){
   if(held.has(token))keyUp(token,true);
   const press={idx,midi:safeMidi(midi),voice:SET.voice,velocity,h:null,releasedAt:null};
   held.set(token,press);
@@ -600,7 +633,7 @@ function keyDown(token,idx,velocity=.85,midi=FIRST_KEY+idx+shift(),canUnlock=tru
     if(canUnlock)playPending();
   }
   keyEls[idx]?.classList.add('down');
-  if(state==='playing'||state==='countdown')gameInput(midi,idx);
+  if(score&&(state==='playing'||state==='countdown'))gameInput(midi,idx);
 }
 function keyUp(token,slide=false){
   const press=held.get(token);
@@ -627,6 +660,7 @@ function pedChanged(){
 }
 function releaseAll(){
   ptr.clear();pendingNotes.clear();$('keys').classList.remove('dragging');
+  cancelStartupVoices();
   for(const press of held.values()){
     keyEls[press.idx]?.classList.remove('down');
     if(press.h)press.h.rel(audio.currentTime,.04);
@@ -699,12 +733,28 @@ const hl=new Set();for(const p of on){let best=0;for(const r in bs)if(((r%12)+12
 const top=on.length?on[0]:-1;if(top!==mic.cand){mic.cand=top;mic.n=0}else if(++mic.n===2){if(top<0)mic.last=-1;else if(top!==mic.last){mic.last=top;const t=$('trail'),e=document.createElement('span');e.textContent=names[top];t.append(e);while(t.children.length>16)t.firstChild.remove()}}}
 $('mic').onclick=()=>mic?micOff():micOn();
 /* ---- audio ui ---- */
+function activateOnGesture(e){
+  if(!e.isTrusted||navigator.userActivation?.isActive===false)return;
+  if(audio?.state==='running'){enableIOSPlayback();return}
+  if(resuming)return;
+  // 設定などを先に操作したときは、次の押鍵に備えて音声出力を始めておく。
+  unlock().catch(()=>{});
+}
+document.addEventListener('pointerup',activateOnGesture,{passive:true});
+document.addEventListener('touchend',activateOnGesture,{passive:true});
 async function previewVoice(){
-  const voice=SET.voice;
+  const voice=SET.voice,midi=safeMidi(60+shift());
   try{
+    ensure();
+    enableIOSPlayback();
+    const h=note(midi,audio.currentTime,.4,.8,voice);
+    if(audio.state!=='running')startupVoices.add(h);
     await unlock();
-    if(voice===SET.voice&&!document.hidden)note(safeMidi(60+shift()),audio.currentTime,.4,.8,voice);
-  }catch{audioStatus('音声を開始できませんでした。ブラウザの音声設定と端末の音量を確認してください。')}
+    startupVoices.delete(h);
+  }catch{
+    cancelStartupVoices();
+    audioStatus('音声を開始できませんでした。ブラウザの音声設定と端末の音量を確認してください。');
+  }
 }
 $('snd').onclick=previewVoice;
 $('vol').value=ls('mofupitch:vol')||85;$('vol').oninput=()=>{ls('mofupitch:vol',$('vol').value);if(master)master.gain.value=volGain()};
@@ -729,7 +779,9 @@ keys.addEventListener('pointerdown',e=>{
   document.activeElement?.blur();
   const i=+k.dataset.i;
   ptr.set(e.pointerId,{idx:i});
-  keyDown('p'+e.pointerId,i,velAt(e,k),undefined,e.pointerType==='mouse'||navigator.userActivation?.isActive===true);
+  keyDown('p'+e.pointerId,i,{
+    velocity:velAt(e,k),canUnlock:e.pointerType==='mouse'||navigator.userActivation?.isActive===true
+  });
 });
 keys.addEventListener('contextmenu',e=>e.preventDefault());
 keys.addEventListener('pointermove',e=>{
@@ -739,14 +791,13 @@ keys.addEventListener('pointermove',e=>{
     setWin(contact.start+(contact.x-e.clientX)*visW()/keys.clientWidth);
     return;
   }
-  if(state==='playing')return;
   const k=document.elementFromPoint(e.clientX,e.clientY)?.closest('#keys .key');
   const i=k?+k.dataset.i:null;
   if(i===contact.idx)return;
   const token='p'+e.pointerId;
   keyUp(token,true);
   contact.idx=i;
-  if(k)keyDown(token,i,velAt(e,k),undefined,false);
+  if(k)keyDown(token,i,{velocity:velAt(e,k),canUnlock:false,score:false});
 });
 function endContact(e){
   if(!ptr.delete(e.pointerId))return;
@@ -822,7 +873,7 @@ $('metbtn').onclick=()=>met?metOff():metOn();
 $('bpm').onchange=()=>{SET.bpm=Math.round(clamp($('bpm').value,30,240,90));$('bpm').value=SET.bpm;saveSet()};
 /* MIDI鍵盤（電子ピアノをUSB/Bluetoothでつなぐ） */
 function midiMsg(e){const d=e.data||[],c=d[0]&0xf0,n=d[1],v=d[2];
-if(c===0x90&&v>0){const fi=foldIdx(n);keyDown('m'+n,fi,.45+.55*v/127,n+shift());showIdx(fi)}
+if(c===0x90&&v>0){const fi=foldIdx(n);keyDown('m'+n,fi,{velocity:.45+.55*v/127,midi:n+shift()});showIdx(fi)}
 else if(c===0x80||c===0x90)keyUp('m'+n);
 else if(c===0xB0&&n===64){padKey=v>=64;pedChanged()}}
 $('midibtn').onclick=async()=>{const st=$('midistat');if(!navigator.requestMIDIAccess){st.textContent='このブラウザはMIDI非対応です（PC・Android の Chrome / Edge で使えます）';return}
@@ -836,4 +887,7 @@ document.addEventListener('visibilitychange',()=>{
 });
 if(ls('mofupitch:seen'))$('how').open=false;
 buildKeys();sync();
+function prepareAudio(){try{ensure()}catch{}}
+if(window.requestIdleCallback)requestIdleCallback(prepareAudio,{timeout:250});
+else setTimeout(prepareAudio,0);
 })();</script></body></html>
